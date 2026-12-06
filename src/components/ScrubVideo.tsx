@@ -1,0 +1,82 @@
+import { useEffect, useRef } from 'react';
+
+const VIDEO_SRC =
+  'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260826_041744_63efcd78-bf7d-4039-99e2-2461e8a61903.mp4';
+const SENSITIVITY = 0.8;
+
+export function ScrubVideo() {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const prevXRef = useRef<number | null>(null);
+  const targetTimeRef = useRef<number>(0);
+  const lastSeekTimeRef = useRef<number>(0);
+  const isSeekingRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    const handleMouseMove = (event: MouseEvent) => {
+      const video = videoRef.current;
+      if (!video || !Number.isFinite(video.duration) || video.duration <= 0) {
+        prevXRef.current = event.clientX;
+        return;
+      }
+
+      if (prevXRef.current === null) {
+        prevXRef.current = event.clientX;
+        return;
+      }
+
+      const delta = event.clientX - prevXRef.current;
+      prevXRef.current = event.clientX;
+
+      if (delta === 0 || window.innerWidth <= 0) {
+        return;
+      }
+
+      const timeOffset =
+        (delta / window.innerWidth) * SENSITIVITY * video.duration;
+      const nextTime = Math.min(
+        video.duration,
+        Math.max(0, targetTimeRef.current + timeOffset)
+      );
+      targetTimeRef.current = nextTime;
+
+      if (!isSeekingRef.current) {
+        isSeekingRef.current = true;
+        lastSeekTimeRef.current = nextTime;
+        video.currentTime = nextTime;
+      }
+    };
+
+    window.addEventListener('mousemove', handleMouseMove, { passive: true });
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+    };
+  }, []);
+
+  const handleSeeked = () => {
+    const video = videoRef.current;
+    if (!video) {
+      isSeekingRef.current = false;
+      return;
+    }
+
+    if (Math.abs(targetTimeRef.current - lastSeekTimeRef.current) > 0.001) {
+      lastSeekTimeRef.current = targetTimeRef.current;
+      video.currentTime = targetTimeRef.current;
+    } else {
+      isSeekingRef.current = false;
+    }
+  };
+
+  return (
+    <video
+      ref={videoRef}
+      src={VIDEO_SRC}
+      muted
+      playsInline
+      preload="auto"
+      onSeeked={handleSeeked}
+      aria-hidden="true"
+      className="fixed inset-0 z-0 h-full w-full object-cover object-[70%_center] pointer-events-none select-none"
+    />
+  );
+}
